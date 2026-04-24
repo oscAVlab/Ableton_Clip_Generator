@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Midi Program Change Generator — oscAVlab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0e0e0e; --bg2: #161616; --bg3: #1e1e1e;
+  --border: #2a2a2a; --border2: #383838;
+  --text: #e8e4dc; --text2: #888; --text3: #555;
+  --accent: #c8f060; --accent2: #a0c840;
+  --danger: #f06060; --warn: #f0a040;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Raleway', sans-serif; font-size: 13px; min-height: 100vh; line-height: 1.6; }
+
+header { border-bottom: 1px solid var(--border); padding: 1.25rem 2rem; display: flex; align-items: baseline; gap: 1.5rem; }
+.logo { font-size: 11px; font-weight: 500; letter-spacing: 0.15em; color: var(--text3); text-transform: uppercase; }
+.logo span { color: var(--accent); }
+header h1 { font-size: 13px; font-weight: 400; color: var(--text2); }
+
+.app { display: grid; grid-template-columns: 1fr 300px; max-width: 1100px; margin: 0 auto; min-height: calc(100vh - 57px); }
+.main { padding: 2rem; border-right: 1px solid var(--border); }
+.sidebar { padding: 2rem; display: flex; flex-direction: column; }
+
+.section { margin-bottom: 2rem; }
+.section-label { font-size: 14px; font-family: 'Raleway', sans-serif; font-weight: 500; color: var(--text); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.75rem; }
+.section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.field-row { display: flex; gap: 12px; align-items: flex-end; margin-bottom: 12px; }
+.field { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.field.narrow { flex: 0 0 80px; }
+.field label { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); }
+
+input[type=number], input[type=text] {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); font-family: 'Raleway', sans-serif; font-size: 13px;
+  padding: 8px 10px; border-radius: 4px; outline: none;
+}
+input:focus { border-color: var(--border2); }
+
+.pill-group { display: flex; gap: 4px; }
+.pill { padding: 6px 14px; font-family: 'Raleway', sans-serif; font-size: 11px; font-weight: 500; border: 1px solid var(--border); background: transparent; color: var(--text3); border-radius: 3px; cursor: pointer; transition: all 0.12s; }
+.pill:hover { border-color: var(--border2); color: var(--text2); }
+.pill.active { border-color: var(--accent); color: var(--accent); background: rgba(200,240,96,0.06); }
+
+.tag { display: inline-block; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 6px; border-radius: 2px; font-weight: 500; margin-left: 6px; }
+.tag-off { background: rgba(240,96,96,0.12); color: var(--danger); border: 1px solid rgba(240,96,96,0.2); }
+.tag-on  { background: rgba(200,240,96,0.10); color: var(--accent); border: 1px solid rgba(200,240,96,0.2); }
+
+.hint { font-size: 11px; color: var(--text3); margin-top: 6px; line-height: 1.5; }
+
+.range-display { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 0 4px; }
+.range-val { font-size: 13px; font-weight: 500; color: var(--accent); min-width: 28px; text-align: center; }
+.range-track { flex: 1; height: 3px; background: var(--border); border-radius: 2px; position: relative; }
+.range-fill { position: absolute; top: 0; height: 100%; background: var(--accent); border-radius: 2px; opacity: 0.4; }
+
+.divider { height: 1px; background: var(--border); margin: 1.5rem 0; }
+
+.preview-header { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
+.stat-val { font-size: 36px; font-weight: 300; color: var(--accent); line-height: 1; font-family: 'Raleway', sans-serif; letter-spacing: -0.02em; }
+.stat-val.warn { color: var(--warn); }
+.stat-val.danger { color: var(--danger); }
+.stat-label { font-size: 10px; color: var(--text3); margin-top: 4px; margin-bottom: 1.5rem; }
+
+.preview-list { border: 1px solid var(--border); border-radius: 4px; overflow-y: auto; max-height: 240px; margin-bottom: 1.5rem; background: var(--bg2); }
+.preview-item { padding: 5px 10px; font-size: 11px; color: var(--text2); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; }
+.preview-item:last-child { border-bottom: none; }
+.preview-item .fname { color: var(--text); }
+.preview-more { padding: 6px 10px; font-size: 10px; color: var(--text3); text-align: center; }
+
+.gen-btn { width: 100%; padding: 14px; font-family: 'Raleway', sans-serif; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; background: var(--accent); color: #0e0e0e; border: none; border-radius: 4px; cursor: pointer; transition: all 0.15s; margin-top: auto; }
+.gen-btn:hover { background: var(--accent2); }
+.gen-btn:disabled { background: var(--border); color: var(--text3); cursor: not-allowed; }
+.gen-btn.running { background: var(--bg3); color: var(--accent); border: 1px solid var(--accent); cursor: wait; }
+
+.progress-wrap { margin-top: 8px; display: none; }
+.progress-track { height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.08s; }
+.progress-label { font-size: 10px; color: var(--text3); margin-top: 6px; text-align: center; }
+
+.fmt-group { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+.fmt-opt { flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg2); cursor: pointer; text-align: center; transition: all 0.12s; }
+.fmt-opt:hover { border-color: var(--border2); }
+.fmt-opt.active { border-color: var(--accent); background: rgba(200,240,96,0.05); }
+.fmt-opt .fi { font-size: 18px; margin-bottom: 4px; }
+.fmt-opt .fl { font-size: 10px; color: var(--text2); letter-spacing: 0.06em; }
+.fmt-opt.active .fl { color: var(--accent); }
+
+@media (max-width: 720px) {
+  .app { grid-template-columns: 1fr; }
+  .main { border-right: none; border-bottom: 1px solid var(--border); }
+  header, .main, .sidebar { padding: 1.25rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">osc<span>av</span>lab</div>
+  <h1>Midi Program Change Generator</h1>
+</header>
+
+<div class="app">
+<div class="main">
+
+  <!-- BANK MSB -->
+  <div class="section">
+    <div class="section-label">Bank MSB <span id="bank-tag" class="tag tag-on">activo</span></div>
+    <div class="field-row" style="margin-bottom:10px;">
+      <div class="pill-group">
+        <button class="pill active" id="bank-on-btn"  onclick="setBankMode('on')">activo</button>
+        <button class="pill"        id="bank-off-btn" onclick="setBankMode('off')">omitir</button>
+        <button class="pill"        id="bank-fix-btn" onclick="setBankMode('fixed')">fijo</button>
+      </div>
+    </div>
+    <div id="bank-fields" class="field-row">
+      <div class="field"><label>desde</label><input type="number" id="bank-min" min="1" max="128" value="1" oninput="updatePreview()"></div>
+      <div class="field"><label>hasta</label><input type="number" id="bank-max" min="1" max="128" value="1" oninput="updatePreview()"></div>
+    </div>
+    <div class="range-display" id="bank-viz">
+      <span class="range-val" id="bank-min-v">0</span>
+      <div class="range-track"><div class="range-fill" id="bank-fill"></div></div>
+      <span class="range-val" id="bank-max-v">0</span>
+    </div>
+    <p class="hint">CC0 — Bank MSB. Omítelo si tu synth no lo necesita.</p>
+  </div>
+
+  <!-- SUB LSB -->
+  <div class="section">
+    <div class="section-label">Sub LSB <span id="sub-tag" class="tag tag-off">omitido</span></div>
+    <div class="field-row" style="margin-bottom:10px;">
+      <div class="pill-group">
+        <button class="pill"        id="sub-on-btn"  onclick="setSubMode('on')">activo</button>
+        <button class="pill active" id="sub-off-btn" onclick="setSubMode('off')">omitir</button>
+        <button class="pill"        id="sub-fix-btn" onclick="setSubMode('fixed')">fijo</button>
+      </div>
+    </div>
+    <div id="sub-fields" class="field-row" style="opacity:0.3;pointer-events:none;">
+      <div class="field"><label>desde</label><input type="number" id="sub-min" min="1" max="128" value="1" oninput="updatePreview()"></div>
+      <div class="field"><label>hasta</label><input type="number" id="sub-max" min="1" max="128" value="1" oninput="updatePreview()"></div>
+    </div>
+    <div class="range-display" id="sub-viz" style="opacity:0.3;">
+      <span class="range-val" id="sub-min-v">0</span>
+      <div class="range-track"><div class="range-fill" id="sub-fill"></div></div>
+      <span class="range-val" id="sub-max-v">0</span>
+    </div>
+    <p class="hint">CC32 — Bank LSB. Solo si tu synth lo usa.</p>
+  </div>
+
+  <!-- PROGRAM CHANGE -->
+  <div class="section">
+    <div class="section-label">Program Change</div>
+    <div class="field-row">
+      <div class="field"><label>desde</label><input type="number" id="pc-min" min="1" max="128" value="1" oninput="updatePreview()"></div>
+      <div class="field"><label>hasta</label><input type="number" id="pc-max" min="1" max="128" value="128" oninput="updatePreview()"></div>
+    </div>
+    <div class="range-display">
+      <span class="range-val" id="pc-min-v">0</span>
+      <div class="range-track"><div class="range-fill" id="pc-fill"></div></div>
+      <span class="range-val" id="pc-max-v">127</span>
+    </div>
+  </div>
+
+  <!-- NOMBRE -->
+  <div class="section">
+    <div class="section-label">Nombre</div>
+    <div class="field-row" style="align-items:flex-end;">
+      <div class="field">
+        <label>etiqueta</label>
+        <input type="text" id="label" value="" oninput="updatePreview()" placeholder="opcional">
+      </div>
+      <div class="field" style="flex:0 0 auto;">
+        <label>posición</label>
+        <div class="pill-group">
+          <button class="pill"        id="pos-pre-btn"  onclick="setPosMode('pre')">prefijo</button>
+          <button class="pill active" id="pos-post-btn" onclick="setPosMode('post')">sufijo</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint">Sin etiqueta: solo números. Con etiqueta: B0_P5_NombreSynth.mid o NombreSynth_B0_P5.mid</p>
+  </div>
+
+</div>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="preview-header">preview</div>
+
+  <div class="stat-val" id="count-display">128</div>
+  <div class="stat-label">clips a generar</div>
+
+  <div id="warn-box" style="display:none;margin-bottom:1rem;">
+    <p class="hint" style="color:var(--warn);">⚠ Muchos clips — puede tardar.</p>
+  </div>
+  <div id="error-box" style="display:none;margin-bottom:1rem;">
+    <p class="hint" style="color:var(--danger);" id="error-msg"></p>
+  </div>
+
+  <div class="preview-list" id="preview-list"></div>
+
+  <div style="font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">formato</div>
+  <div class="fmt-group">
+    <div class="fmt-opt active" id="fmt-zip"    onclick="setFmt('zip')"><div class="fi">📦</div><div class="fl">.zip</div></div>
+    <div class="fmt-opt"        id="fmt-single" onclick="setFmt('single')"><div class="fi">🎵</div><div class="fl">.mid único</div></div>
+  </div>
+  <div id="zip-name-wrap" class="field" style="margin-bottom:1.5rem;">
+    <label>nombre del zip</label>
+    <input type="text" id="zip-name" value="midi_clips" placeholder="midi_clips">
+  </div>
+
+  <button class="gen-btn" id="gen-btn" onclick="generateAll()">generar clips</button>
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-label" id="progress-label"></div>
+  </div>
+
+  <div class="divider"></div>
+  <div style="font-size:10px;color:var(--text3);line-height:2;">
+    <p>Descarga → User Library → arrastrar desde browser de Ableton</p>
+    <br>
+    <p style="color:var(--text2);">→ Bank si activo</p>
+    <p style="color:var(--text2);">→ Sub si activo</p>
+    <p style="color:var(--text2);">→ Program Change</p>
+    <p style="color:var(--text2);">→ sin notas</p>
+  </div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+// ── Estado ──────────────────────────────────────────
+let bankMode = 'on';
+let subMode  = 'off';
+let posMode  = 'post';
+let fmt      = 'zip';
+
+// ── Toggles ──────────────────────────────────────────
+function setBankMode(mode) {
+  bankMode = mode;
+  ['on','off','fixed'].forEach(m => {
+    document.getElementById('bank-' + (m==='fixed'?'fix':m) + '-btn').classList.toggle('active', m===mode);
+  });
+  const fields = document.getElementById('bank-fields');
+  const viz    = document.getElementById('bank-viz');
+  const tag    = document.getElementById('bank-tag');
+  const maxIn  = document.getElementById('bank-max');
+  if (mode === 'off') {
+    fields.style.opacity = '0.3'; fields.style.pointerEvents = 'none';
+    viz.style.opacity = '0.3';
+    tag.className = 'tag tag-off'; tag.textContent = 'omitido';
+  } else {
+    fields.style.opacity = '1'; fields.style.pointerEvents = '';
+    viz.style.opacity = '1';
+    tag.className = 'tag tag-on'; tag.textContent = mode==='fixed'?'fijo':'activo';
+    maxIn.disabled = mode==='fixed'; maxIn.style.opacity = mode==='fixed'?'0.3':'1';
+  }
+  updatePreview();
+}
+
+function setSubMode(mode) {
+  subMode = mode;
+  ['on','off','fixed'].forEach(m => {
+    document.getElementById('sub-' + (m==='fixed'?'fix':m) + '-btn').classList.toggle('active', m===mode);
+  });
+  const fields = document.getElementById('sub-fields');
+  const viz    = document.getElementById('sub-viz');
+  const tag    = document.getElementById('sub-tag');
+  const maxIn  = document.getElementById('sub-max');
+  if (mode === 'off') {
+    fields.style.opacity = '0.3'; fields.style.pointerEvents = 'none';
+    viz.style.opacity = '0.3';
+    tag.className = 'tag tag-off'; tag.textContent = 'omitido';
+  } else {
+    fields.style.opacity = '1'; fields.style.pointerEvents = '';
+    viz.style.opacity = '1';
+    tag.className = 'tag tag-on'; tag.textContent = mode==='fixed'?'fijo':'activo';
+    maxIn.disabled = mode==='fixed'; maxIn.style.opacity = mode==='fixed'?'0.3':'1';
+  }
+  updatePreview();
+}
+
+function setPosMode(mode) {
+  posMode = mode;
+  document.getElementById('pos-pre-btn').classList.toggle('active', mode==='pre');
+  document.getElementById('pos-post-btn').classList.toggle('active', mode==='post');
+  updatePreview();
+}
+
+function setFmt(f) {
+  fmt = f;
+  document.getElementById('fmt-zip').classList.toggle('active', f==='zip');
+  document.getElementById('fmt-single').classList.toggle('active', f==='single');
+  document.getElementById('zip-name-wrap').style.display = f==='zip' ? 'flex' : 'none';
+}
+
+// ── Helpers ───────────────────────────────────────────
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, parseInt(v)||0)); }
+
+function getParams() {
+  const bankMin = clamp(document.getElementById('bank-min').value, 1, 128);
+  const bankMax = bankMode==='fixed' ? bankMin : clamp(document.getElementById('bank-max').value, 1, 128);
+  const subMin  = clamp(document.getElementById('sub-min').value, 1, 128);
+  const subMax  = subMode==='fixed'  ? subMin  : clamp(document.getElementById('sub-max').value, 1, 128);
+  const pcMin   = clamp(document.getElementById('pc-min').value, 1, 128);
+  const pcMax   = clamp(document.getElementById('pc-max').value, 1, 128);
+  return {
+    bankMin, bankMax: Math.max(bankMin, bankMax),
+    subMin,  subMax:  Math.max(subMin, subMax),
+    pcMin,   pcMax:   Math.max(pcMin, pcMax),
+  };
+}
+
+function buildName(bank, sub, pc) {
+  const lbl = (document.getElementById('label').value||'').replace(/[^a-zA-Z0-9_\-]/g,'_');
+
+  // Nombre del archivo — orden Finder: B_S_P
+  const fileNums = [];
+  if (bank !== null) fileNums.push('B'+bank);
+  if (sub  !== null) fileNums.push('S'+sub);
+  fileNums.push('P'+pc);
+  const fileStr = fileNums.join('_');
+  const fileName = !lbl ? fileStr : (posMode==='pre' ? lbl+'_'+fileStr : fileStr+'_'+lbl);
+
+  // Nombre del clip — orden Live: P_S_B
+  const clipNums = ['P'+pc];
+  if (sub  !== null) clipNums.push('S'+sub);
+  if (bank !== null) clipNums.push('B'+bank);
+  const clipStr = clipNums.join('_');
+  const clipName = !lbl ? clipStr : (posMode==='pre' ? lbl+'_'+clipStr : clipStr+'_'+lbl);
+
+  // Path de carpetas dentro del zip: Bnk_X/Sub_Y/ con etiqueta
+  const pathParts = [];
+  if (bank !== null) {
+    const bnkFolder = !lbl ? 'Bnk_'+bank : (posMode==='pre' ? lbl+'_Bnk_'+bank : 'Bnk_'+bank+'_'+lbl);
+    pathParts.push(bnkFolder);
+  }
+  if (sub !== null) {
+    const subFolder = !lbl ? 'Sub_'+sub : (posMode==='pre' ? lbl+'_Sub_'+sub : 'Sub_'+sub+'_'+lbl);
+    pathParts.push(subFolder);
+  }
+
+  return { fileName, clipName, path: pathParts.join('/') };
+}
+
+function buildCombinations() {
+  const p = getParams();
+  const banks = bankMode==='off' ? [null] : Array.from({length: Math.max(p.bankMax-p.bankMin,0)+1}, (_,i)=>p.bankMin+i);
+  const subs  = subMode ==='off' ? [null] : Array.from({length: Math.max(p.subMax-p.subMin,0)+1},  (_,i)=>p.subMin+i);
+  const combos = [];
+  for (const bank of banks)
+    for (const sub of subs)
+      for (let pc = p.pcMin; pc <= p.pcMax; pc++) {
+        const n = buildName(bank, sub, pc);
+        combos.push({bank, sub, pc, fileName: n.fileName, clipName: n.clipName, path: n.path});
+      }
+  return combos;
+}
+
+// ── Preview ───────────────────────────────────────────
+function setViz(id, min, max, active) {
+  const minEl = document.getElementById(id+'-min-v');
+  const maxEl = document.getElementById(id+'-max-v');
+  const fill  = document.getElementById(id+'-fill');
+  if (!minEl) return;
+  if (minEl) minEl.textContent = min;
+  if (maxEl) maxEl.textContent = max;
+  if (fill) {
+    const l = (min/127)*100, r = (max/127)*100;
+    fill.style.left = l+'%';
+    fill.style.width = Math.max(1, r-l)+'%';
+    fill.style.opacity = active ? '0.5' : '0.15';
+  }
+}
+
+function updatePreview() {
+  const p = getParams();
+  setViz('bank', p.bankMin, p.bankMax, bankMode!=='off');
+  setViz('sub',  p.subMin,  p.subMax,  subMode!=='off');
+  setViz('pc',   p.pcMin,   p.pcMax,   true);
+
+  // Nombre sugerido del zip
+  const parts = [];
+  const pcStr = p.pcMin === p.pcMax ? `PC_${p.pcMin}` : `PC_${p.pcMin}-${p.pcMax}`;
+  parts.push(pcStr);
+  if (subMode !== 'off') {
+    const subStr = p.subMin === p.subMax ? `Sub_${p.subMin}` : `Sub_${p.subMin}-${p.subMax}`;
+    parts.push(subStr);
+  }
+  if (bankMode !== 'off') {
+    const bankStr = p.bankMin === p.bankMax ? `Bnk_${p.bankMin}` : `Bnk_${p.bankMin}-${p.bankMax}`;
+    parts.push(bankStr);
+  }
+  const lbl = (document.getElementById('label').value||'').replace(/[^a-zA-Z0-9_\-]/g,'_');
+  if (lbl) parts.push(lbl);
+  document.getElementById('zip-name').value = parts.join(' ');
+
+  const combos = buildCombinations();
+  const count  = combos.length;
+  const countEl = document.getElementById('count-display');
+  countEl.textContent = count;
+  countEl.className = 'stat-val' + (count>1000?' warn':'') + (count>5000?' danger':'');
+
+  document.getElementById('warn-box').style.display  = (count>200 && count<=5000) ? 'block' : 'none';
+  document.getElementById('error-box').style.display = count>5000 ? 'block' : 'none';
+  document.getElementById('error-msg').textContent   = count>5000 ? `⚠ ${count} clips — reduce los rangos (máx 5000).` : '';
+
+  const list = document.getElementById('preview-list');
+  list.innerHTML = combos.slice(0,20).map(c =>
+    `<div class="preview-item"><span class="fname">${c.path ? c.path+'/' : ''}${c.fileName}.mid</span><span style="color:var(--text3);font-size:10px;">${fmtMsg(c)}</span></div>`
+  ).join('') + (count>20 ? `<div class="preview-more">… y ${count-20} más</div>` : '');
+
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = count===0 || count>5000;
+  btn.textContent = count>5000 ? 'demasiados clips' : `generar ${count} clip${count!==1?'s':''}`;
+}
+
+function fmtMsg(c) {
+  const parts = [];
+  if (c.bank!==null) parts.push('bank '+c.bank);
+  if (c.sub !==null) parts.push('sub '+c.sub);
+  parts.push('pc '+c.pc);
+  return parts.join(' · ');
+}
+
+// ── MIDI builder ──────────────────────────────────────
+function varLen(v) {
+  if (v < 0x80) return [v];
+  const b = [];
+  while (v > 0) { b.unshift(v & 0x7F); v >>= 7; }
+  for (let i = 0; i < b.length-1; i++) b[i] |= 0x80;
+  return b;
+}
+
+function makeMid(bank, sub, pc, name) {
+  const tpq = 96;
+  const ch  = 0;
+  const ev  = [];
+  const add = (delta, ...data) => { ev.push(...varLen(delta), ...data); };
+
+  // Track Name meta-event — Ableton lo usa como nombre del clip
+  const nameBytes = Array.from(new TextEncoder().encode(name));
+  ev.push(0x00, 0xFF, 0x03, nameBytes.length, ...nameBytes);
+
+  if (bank !== null) add(0, 0xB0|ch, 0,  (bank - 1) & 0x7F);
+  if (sub  !== null) add(0, 0xB0|ch, 32, (sub  - 1) & 0x7F);
+  add(0, 0xC0|ch, (pc - 1) & 0x7F); // UI muestra 1-128, MIDI envía 0-127
+  add(0, 0x90|ch, 0x3C, 0x01);
+  add(1, 0x80|ch, 0x3C, 0x00);
+  add(0, 0xFF, 0x2F, 0x00);
+
+  const tLen = ev.length;
+  return new Uint8Array([
+    0x4D,0x54,0x68,0x64, 0,0,0,6, 0,1, 0,1, 0,tpq,
+    0x4D,0x54,0x72,0x6B,
+    (tLen>>24)&0xFF,(tLen>>16)&0xFF,(tLen>>8)&0xFF,tLen&0xFF,
+    ...ev
+  ]);
+}
+
+// ── Generate ──────────────────────────────────────────
+async function generateAll() {
+  const combos = buildCombinations();
+  if (!combos.length) return;
+
+  const btn  = document.getElementById('gen-btn');
+  const wrap = document.getElementById('progress-wrap');
+  const fill = document.getElementById('progress-fill');
+  const lbl  = document.getElementById('progress-label');
+
+  btn.disabled = true; btn.classList.add('running'); btn.textContent = 'generando…';
+  wrap.style.display = 'block'; fill.style.width = '0%';
+  await new Promise(r => setTimeout(r, 30));
+
+  if (combos.length === 1 || fmt === 'single') {
+    const c = combos[0];
+    dl(new Blob([makeMid(c.bank, c.sub, c.pc, c.clipName)], {type:'audio/midi'}), c.fileName+'.mid');
+  } else {
+    const zipName = (document.getElementById('zip-name').value||'midi_clips').replace(/[^a-zA-Z0-9_\- ]/g,'_');
+    const zip    = new JSZip();
+    const root   = zip.folder(zipName);
+    for (let i = 0; i < combos.length; i++) {
+      const c = combos[i];
+      const folder = c.path ? root.folder(c.path) : root;
+      folder.file(c.fileName+'.mid', makeMid(c.bank, c.sub, c.pc, c.clipName));
+      if (i%30===0) { fill.style.width = Math.round(i/combos.length*90)+'%'; lbl.textContent = `${i+1} / ${combos.length}`; await new Promise(r=>setTimeout(r,0)); }
+    }
+    lbl.textContent = 'comprimiendo…'; fill.style.width = '92%';
+    const blob = await zip.generateAsync({type:'blob'});
+    dl(blob, zipName+'.zip');
+  }
+
+  fill.style.width = '100%'; lbl.textContent = 'listo';
+  btn.disabled = false; btn.classList.remove('running');
+  btn.textContent = `generar ${combos.length} clip${combos.length!==1?'s':''}`;
+  setTimeout(() => { wrap.style.display = 'none'; }, 1500);
+}
+
+function dl(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a   = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a);
+  a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// ── Init ──────────────────────────────────────────────
+setBankMode('on');
+setSubMode('off');
+updatePreview();
+</script>
+</body>
+</html>
